@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" data-version="{{V}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Your8Pool</title>
+  <link rel="icon" href="/img/favicon.svg?v={{V}}" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css?v={{V}}">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/></symbol>
+    <symbol id="i-shop" viewBox="0 0 24 24"><path d="M4 20 20 4"/><path d="M15 4h5v5"/><circle cx="6" cy="18" r="1.5"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="m17 10 4 4M21 10l-4 4"/></symbol>
+    <symbol id="i-team" viewBox="0 0 24 24"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2.5 19c1-3 3.2-4.5 5.5-4.5s4.5 1.5 5.5 4.5M10.5 19c1-3 3.2-4.5 5.5-4.5s4.5 1.5 5.5 4.5"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l2 2"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="1"/><path d="M3 13h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 0 6-1.5S14 5 12 9"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-temple" viewBox="0 0 24 24"><path d="M12 2l1.5 4h-3zM9 9h6l1 4H8zM6 15h12l1 5H5zM12 6v3"/></symbol>
+  </svg>
+
+  <header class="topbar" id="topbar">
+    <a class="logo" href="#lobby"><span class="ball8"></span><span class="t">Your<b>8</b>Pool</span></a>
+    <nav class="mainnav" id="mainnav">
+      <button data-nav="lobby"><svg class="i"><use href="#i-play"/></svg><span class="t">Play</span></button>
+      <button data-nav="shop"><svg class="i"><use href="#i-shop"/></svg><span class="t">Cues</span></button>
+      <button data-nav="leaderboard"><svg class="i"><use href="#i-trophy"/></svg><span class="t">Rankings</span></button>
+      <button data-nav="profile"><svg class="i"><use href="#i-user"/></svg><span class="t">Profile</span></button>
+      <button data-nav="admin" id="navAdmin" class="hidden"><svg class="i"><use href="#i-shield"/></svg><span class="t">Admin</span></button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="coins-pill"><span class="coin" id="hdrCoins">0</span></div>
+    <div class="lvl" title="Level"><div class="num" id="hdrLevel">1</div><div class="xpbar"><div id="hdrXp" style="width:0"></div></div></div>
+    <div id="hdrAvatar"></div>
+    <button class="btn-ghost btn-sm" id="logoutBtn" title="Sign out"><svg class="i"><use href="#i-logout"/></svg></button>
+  </header>
+
+  <main id="view"></main>
+
+  <section id="gameView" class="game-wrap hidden">
+    <div class="hud">
+      <div class="pcard" id="pc0">
+        <div class="avwrap"><svg class="ring" viewBox="0 0 50 50"><circle class="bg" cx="25" cy="25" r="22.5"/><circle class="fg" cx="25" cy="25" r="22.5" stroke-dasharray="141.4" stroke-dashoffset="141.4"/></svg><div class="av"></div></div>
+        <div><div class="pname"></div><div class="pmeta"></div><div class="groupballs"></div></div>
+      </div>
+      <div class="pot"><div class="lbl" id="potLbl">Prize</div><div class="val" id="potVal"></div><div class="venue" id="potVenue"></div></div>
+      <div class="pcard right" id="pc1">
+        <div class="avwrap"><svg class="ring" viewBox="0 0 50 50"><circle class="bg" cx="25" cy="25" r="22.5"/><circle class="fg" cx="25" cy="25" r="22.5" stroke-dasharray="141.4" stroke-dashoffset="141.4"/></svg><div class="av"></div></div>
+        <div><div class="pname"></div><div class="pmeta"></div><div class="groupballs"></div></div>
+      </div>
+    </div>
+    <div class="table-area">
+      <div class="power"><div class="lbl">Power</div><div class="track" id="powerTrack"><div class="fill"></div><div class="cueimg"></div></div><div class="pct">0%</div></div>
+      <div class="canvas-holder"><canvas id="poolCanvas"></canvas><div class="chat-log" id="chatLog"></div><div id="banner" class="banner hidden"></div></div>
+      <div class="side-col">
+        <div class="side-lbl">Spin</div><div class="spinpad" id="spinPad"><div class="dot"></div></div>
+        <button class="btn-sm btn-ghost" id="spinReset">Center</button>
+        <div class="side-lbl">Fine aim</div><div class="finetune" id="fineTune" title="Drag to fine-tune your aim"></div>
+        <button class="btn-sm btn-ghost" id="muteBtn" title="Sound"><svg class="i"><use href="#i-sound"/></svg></button>
+      </div>
+    </div>
+    <div class="game-bottom">
+      <div class="status-line" id="statusLine"></div>
+      <div class="quickchat" id="quickChat"></div>
+      <button id="restartBtn" class="btn-sm hidden">Re-rack</button>
+      <button id="resignBtn" class="btn-red btn-sm"><svg class="i"><use href="#i-flag"/></svg><span>Resign</span></button>
+    </div>
+  </section>
+
+  <div id="modalRoot"></div>
+
+  <script src="/socket.io/socket.io.min.js?v={{V}}"></script>
+  <script src="/js/common.js?v={{V}}"></script>
+  <script src="/shared/constants.js?v={{V}}"></script>
+  <script src="/shared/physics.js?v={{V}}"></script>
+  <script src="/shared/rules.js?v={{V}}"></script>
+  <script src="/js/game.js?v={{V}}"></script>
+  <script src="/js/venues.js?v={{V}}"></script>
+  <script src="/js/admin.js?v={{V}}"></script>
+  <script src="/js/app.js?v={{V}}"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+node_modules
+data
+data-dev
+test-reports
+docs
+tests
+scripts
+.git
+*.log
+README.md

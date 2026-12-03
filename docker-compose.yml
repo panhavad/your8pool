@@ -1,0 +1,31 @@
+services:
+  your8pool:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: your8pool:local
+    pull_policy: build
+    container_name: your8pool
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=80
+      - DATA_DIR=/data
+    volumes:
+      - your8pool_data:/data
+    sysctls:
+      - net.ipv4.ip_unprivileged_port_start=0
+    security_opt:
+      - no-new-privileges:true
+    # No host ports are published: reach the app through the tunnel_net network (e.g. a Cloudflare tunnel container).
+    expose:
+      - "80"
+    networks:
+      - tunnel_net
+
+volumes:
+  your8pool_data:
+
+networks:
+  tunnel_net:
+    external: true

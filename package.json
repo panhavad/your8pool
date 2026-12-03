@@ -1,0 +1,32 @@
+﻿{
+    "name":  "your8pool",
+    "version":  "1.0.0",
+    "description":  "Your8Pool - online multiplayer 8-ball pool (PvP + Co-op) with Google SSO, 2FA and admin panel",
+    "main":  "server/index.js",
+    "scripts":  {
+                    "start":  "node server/index.js",
+                    "dev":  "node --watch-path=server --watch-path=shared --watch-path=public server/index.js",
+                    "test":  "node scripts/run-tests.js",
+                    "test:security":  "node scripts/run-tests.js --security"
+                },
+    "keywords":  [
+
+                 ],
+    "author":  "",
+    "license":  "UNLICENSED",
+    "type":  "commonjs",
+    "dependencies":  {
+                         "bcryptjs":  "^3.0.3",
+                         "express":  "^5.3.0",
+                         "express-rate-limit":  "^8.7.5",
+                         "helmet":  "^8.3.0",
+                         "qrcode":  "^1.5.4",
+                         "socket.io":  "^4.8.4"
+                     },
+    "devDependencies":  {
+                            "socket.io-client":  "^4.8.4"
+                        },
+    "engines":  {
+                    "node":  "\u003e=22.13"
+                }
+}
