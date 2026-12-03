@@ -9,7 +9,9 @@ const DEFAULT_SETTINGS = {
   public_base_url: '',
   landing_enabled: '1',
   registration_enabled: '1',
-  starting_coins: '1000'
+  starting_coins: '1000',
+  bots_enabled: '1',
+  bot_wait_seconds: '8'
 };
 
 function openDb(dataDir) {
@@ -85,6 +87,8 @@ function migrate(db) {
   `);
   const row = db.prepare('SELECT version FROM schema_version').get();
   if (!row) db.prepare('INSERT INTO schema_version (version) VALUES (1)').run();
+  // v2: computer opponents are not users; their display name is kept on the match row
+  if (!db.prepare('PRAGMA table_info(matches)').all().some(c => c.name === 'bot_name')) db.exec('ALTER TABLE matches ADD COLUMN bot_name TEXT');
   const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) ins.run(k, v);
 }

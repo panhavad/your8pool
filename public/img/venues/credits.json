@@ -1,0 +1,58 @@
+{
+  "phnom_penh": {
+    "file": "File:Wat Phnom Doun Penh.jpg",
+    "author": "Khmerloy9",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Wat_Phnom_Doun_Penh.jpg"
+  },
+  "kampot": {
+    "file": "File:05-Wat Sampov Pram-nX-1.jpg",
+    "author": "PsamatheM",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:05-Wat_Sampov_Pram-nX-1.jpg"
+  },
+  "battambang": {
+    "file": "File:Ek Phnom3.JPG",
+    "author": "Clemens Schmillen",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ek_Phnom3.JPG"
+  },
+  "kampong_thom": {
+    "file": "File:One of many temples in Sambor Prei Kuk.jpg",
+    "author": "Chanrasmey Miech",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:One_of_many_temples_in_Sambor_Prei_Kuk.jpg"
+  },
+  "banteay_meanchey": {
+    "file": "File:Banteay Chhmar Temple Entrance.JPG",
+    "author": "Andrew Marino - User: (WT-shared) Andrewjmarino at wts wikivoyage",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Banteay_Chhmar_Temple_Entrance.JPG"
+  },
+  "preah_vihear": {
+    "file": "File:03 Prasat Preah Vihear-nX-06478.jpg",
+    "author": "PsamatheM",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:03_Prasat_Preah_Vihear-nX-06478.jpg"
+  },
+  "siem_reap_bayon": {
+    "file": "File:Bayon, Angkor Thom, Camboya, 2013-08-17, DD 37.JPG",
+    "author": "Diego Delso",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Bayon,_Angkor_Thom,_Camboya,_2013-08-17,_DD_37.JPG"
+  },
+  "angkor_wat": {
+    "file": "File:Angkor Wat.jpg",
+    "author": "Bjørn Christian Tørrissen",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Angkor_Wat.jpg"
+  }
+}

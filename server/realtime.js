@@ -4,6 +4,7 @@ const P = require('../shared/physics');
 const Rules = require('../shared/rules');
 const C = require('../shared/constants');
 const S = require('./session');
+const Bot = require('./bot');
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -15,7 +16,9 @@ module.exports = function realtime(ctx, io) {
   const rooms = new Map(); // code -> room
   const matches = new Map(); // matchId -> match
   const userMatch = new Map(); // userId -> matchId
+  const queueToken = new Map(); // userId -> token of the current queue entry (bot fallback timer)
   const timers = new Set();
+  let botSeq = 0;
 
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, Math.max(0, ms)); timers.add(t); return t; };
   const cancel = t => { if (t) { clearTimeout(t); timers.delete(t); } };
@@ -74,7 +77,7 @@ module.exports = function realtime(ctx, io) {
     if (!userSockets.has(uid)) userSockets.set(uid, new Set());
     userSockets.get(uid).add(socket);
     socket.emit('hello', { version: ctx.buildId, user: S.publicUser(user), serverNow: Date.now() });
-    socket.emit('lobby:stats', { online: userSockets.size, playing: userMatch.size, searching: userQueue.size });
+    socket.emit('lobby:stats', { online: userSockets.size + botsLive(), playing: userMatch.size + botsLive(), searching: userQueue.size });
     const mid = userMatch.get(uid);
     if (mid && matches.has(mid)) rejoinMatch(socket, matches.get(mid));
 
@@ -143,13 +146,87 @@ module.exports = function realtime(ctx, io) {
     }
     q.push(u.id);
     userQueue.set(u.id, key);
+    scheduleBotFallback(u.id, key, mode, tableId);
     return { ok: true, queued: true };
+  }
+
+  // ---------- computer opponents ----------
+  const botsLive = () => { let n = 0; for (const m of matches.values()) if (!m.over) n += Object.keys(m.bots).length; return n; };
+
+  /** Nobody paired with this player within the configured wait: seat a computer player with a real-sounding name. */
+  function scheduleBotFallback(uid, key, mode, tableId) {
+    if (db.getSetting('bots_enabled') !== '1') return;
+    const token = {};
+    queueToken.set(uid, token);
+    const wait = Math.max(1, Number(db.getSetting('bot_wait_seconds')) || 8) * 1000;
+    later(() => {
+      if (queueToken.get(uid) !== token || userQueue.get(uid) !== key || userMatch.has(uid) || !userSockets.has(uid)) return;
+      if (db.getSetting('bots_enabled') !== '1') return;
+      const u = getUser(uid);
+      if (!u) return;
+      leaveQueue(uid);
+      const r = startMatch(mode, tableId, [uid, makeBot(u, mode, tableId)]);
+      if (r.error) emitUser(uid, 'queue:cancelled', { message: r.error });
+    }, wait + crypto.randomInt(0, 2500));
+  }
+
+  function makeBot(u, mode, tableId) {
+    const table = mode === 'pvp' ? C.getTable(tableId) : null;
+    const level = Math.max(table ? table.minLevel : 1, C.levelFromXp(u.xp) + crypto.randomInt(-1, 3), 1);
+    const taken = new Set([u.display_name.toLowerCase()]);
+    for (const m of matches.values()) for (const p of m.players) taken.add(p.name.toLowerCase());
+    return { bot: true, id: -(++botSeq), name: Bot.pickName(taken), level, cue: Bot.cueFor(level), skill: Bot.skillFor(level) };
+  }
+
+  function botChat(m, p, text, delay) {
+    later(() => { if (matches.get(m.id) === m) io.to('m:' + m.id).emit('match:chat', { userId: p.id, name: p.name, text, at: Date.now() }); }, delay);
+  }
+
+  /** Plays the bot's turn: think, swing the cue into line (relayed like a human's aim), then shoot. */
+  function scheduleBot(m) {
+    if (m.over) return;
+    const idx = m.state.turn;
+    const p = m.players[idx];
+    const bot = p && m.bots[p.id];
+    if (!bot) return;
+    const token = {};
+    m.botTurn = token;
+    const alive = () => !m.over && m.botTurn === token && m.state.turn === idx && matches.get(m.id) === m;
+    const think = 900 + crypto.randomInt(0, 1600) + (m.state.ballInHand ? 700 : 0);
+    const startAt = Math.max(Date.now(), m.busyUntil, m.botNotBefore || 0) + think;
+    later(() => {
+      if (!alive()) return;
+      const shot = Bot.plan(m.state, idx, p.cue, bot.skill);
+      const cueBall = m.state.balls.find(b => b.id === 0);
+      const from = m.lastBotAngle != null ? m.lastBotAngle : Math.atan2(250 - cueBall.y, 500 - cueBall.x);
+      let diff = shot.angle - from;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      const steps = 12, base = { cueX: shot.cueX, cueY: shot.cueY, pocket: shot.calledPocket != null ? shot.calledPocket : -1, spinX: 0, spinY: shot.spinY || 0 };
+      const frame = i => {
+        if (!alive()) return;
+        if (i <= steps) {
+          const t = i / steps, e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          const wobble = i < steps ? Math.sin(i * 1.7) * 0.012 * (1 - t) : 0;
+          io.to('m:' + m.id).emit('match:aim', { ...base, angle: from + diff * e + wobble, power: 0 });
+          later(() => frame(i + 1), 90);
+        } else if (i <= steps + 6) {
+          io.to('m:' + m.id).emit('match:aim', { ...base, angle: shot.angle, power: shot.power * (i - steps) / 6 });
+          later(() => frame(i + 1), i === steps + 6 ? 260 : 85);
+        } else {
+          m.lastBotAngle = shot.angle;
+          const r = executeShot(m, idx, shot);
+          if (r.error) executeShot(m, idx, { angle: shot.angle, power: 0.4, cueX: P.HEAD.x, cueY: P.HEAD.y, calledPocket: 0 });
+        }
+      };
+      frame(0);
+    }, startAt - Date.now());
   }
 
   function leaveQueue(uid) {
     const key = userQueue.get(uid);
     if (!key) return;
     userQueue.delete(uid);
+    queueToken.delete(uid);
     if (key.startsWith('room:')) rooms.delete(key.slice(5));
     else { const q = queues.get(key); if (q) { const i = q.indexOf(uid); if (i >= 0) q.splice(i, 1); } }
   }
@@ -191,39 +268,49 @@ module.exports = function realtime(ctx, io) {
   function startMatch(mode, tableId, uids) {
     const table = mode === 'pvp' ? C.getTable(tableId) : null;
     const fee = table ? table.fee : 0;
-    const users = uids.map(getUser);
+    const users = uids.map(x => typeof x === 'object' ? x : getUser(x));
     for (const u of users) {
+      if (u && u.bot) continue;
       if (!u || !u.approved) return { error: 'Opponent unavailable', failed: u?.id };
       const e = checkEntry(u, mode, tableId);
       if (e) { emitUser(u.id, 'toast', { message: e }); return { error: e, failed: u.id }; }
     }
     const id = crypto.randomUUID();
     if (crypto.randomInt(2)) users.reverse();
+    const botUser = users.find(u => u.bot);
     try {
       db.tx(() => {
         for (const u of users) {
-          if (fee > 0) {
+          if (fee > 0 && !u.bot) {
             const r = db.run('UPDATE users SET coins = coins - ? WHERE id = ? AND coins >= ?', fee, u.id, fee);
             if (!r.changes) throw new Error('coins');
           }
         }
-        db.run("INSERT INTO matches (id, mode, table_id, fee, p1, p2, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'live', ?)", id, mode, tableId, fee, users[0].id, users[1].id, Date.now());
+        db.run("INSERT INTO matches (id, mode, table_id, fee, p1, p2, status, created_at, bot_name) VALUES (?, ?, ?, ?, ?, ?, 'live', ?, ?)", id, mode, tableId, fee,
+          users[0].bot ? null : users[0].id, users[1].bot ? null : users[1].id, Date.now(), botUser ? botUser.name : null);
       });
     } catch { return { error: 'Not enough coins' }; }
     const m = {
       id, mode, tableId, fee, pot: fee * 2,
-      players: users.map(playerInfo),
+      players: users.map(u => u.bot ? { id: u.id, name: u.name, level: u.level, cue: u.cue, turnSeconds: C.turnSecondsFor(u.cue), connected: true } : playerInfo(u)),
+      bots: {},
       state: Rules.newGame(mode, crypto.randomInt(1, 2 ** 31)),
       busyUntil: 0, turnDeadline: 0, turnTimer: null, dcTimers: {}, over: false, createdAt: Date.now()
     };
     matches.set(id, m);
     for (const u of users) {
+      if (u.bot) { m.bots[u.id] = { skill: u.skill }; continue; }
       userMatch.set(u.id, id);
       for (const s of userSockets.get(u.id) || []) s.join('m:' + id);
       hub.userUpdated(u.id);
     }
     startTurnTimer(m, Date.now() + 1500);
     io.to('m:' + id).emit('match:start', { match: matchView(m) });
+    if (botUser) {
+      m.botNotBefore = Date.now() + 3200; // let the VS intro finish first
+      if (crypto.randomInt(10) < 6) botChat(m, botUser, ['Good luck!', 'Hi, good luck', 'Have fun!'][crypto.randomInt(3)], 2500 + crypto.randomInt(0, 2000));
+      scheduleBot(m);
+    }
     return { ok: true };
   }
 
@@ -272,6 +359,7 @@ module.exports = function realtime(ctx, io) {
     if (m.state.over) return finishMatch(m, { success: false, reason: m.state.reason });
     startTurnTimer(m, Date.now());
     io.to('m:' + m.id).emit('match:timeout', { state: m.state, turnDeadline: m.turnDeadline, serverNow: Date.now() });
+    scheduleBot(m);
   }
 
   const finite = v => typeof v === 'number' && Number.isFinite(v);
@@ -279,7 +367,11 @@ module.exports = function realtime(ctx, io) {
   function handleShot(u, d) {
     const m = matches.get(userMatch.get(u.id));
     if (!m || m.over) return { error: 'No active match' };
-    const idx = m.players.findIndex(p => p.id === u.id);
+    return executeShot(m, m.players.findIndex(p => p.id === u.id), d);
+  }
+
+  function executeShot(m, idx, d) {
+    if (m.over) return { error: 'No active match' };
     if (m.state.turn !== idx) return { error: 'Not your turn' };
     if (Date.now() < m.busyUntil) return { error: 'Balls are still moving' };
     if (!finite(d.angle) || !finite(d.power) || d.power < 0.01 || d.power > 1) return { error: 'Invalid shot' };
@@ -310,7 +402,7 @@ module.exports = function realtime(ctx, io) {
     if (m.state.over) {
       if (m.mode === 'pvp') finishMatch(m, { winner: m.state.winner, reason: m.state.reason }, durationMs + 300);
       else finishMatch(m, { success: m.state.success, reason: m.state.reason }, durationMs + 300);
-    }
+    } else scheduleBot(m);
     return { ok: true };
   }
 
@@ -355,6 +447,7 @@ module.exports = function realtime(ctx, io) {
       if (aborted) {
         status = 'aborted';
         for (const p of m.players) {
+          if (m.bots[p.id]) continue;
           if (m.fee) db.run('UPDATE users SET coins = coins + ? WHERE id = ?', m.fee, p.id);
           rewards[p.id] = { coins: m.fee, xp: 0, refund: true };
         }
@@ -363,7 +456,7 @@ module.exports = function realtime(ctx, io) {
         m.players.forEach((p, i) => {
           const won = i === outcome.winner;
           const coins = won ? m.pot : 0, xp = won ? C.XP.win : C.XP.loss;
-          db.run(`UPDATE users SET coins = coins + ?, xp = xp + ?, ${won ? 'wins = wins + 1' : 'losses = losses + 1'}, updated_at = ? WHERE id = ?`, coins, xp, Date.now(), p.id);
+          if (!m.bots[p.id]) db.run(`UPDATE users SET coins = coins + ?, xp = xp + ?, ${won ? 'wins = wins + 1' : 'losses = losses + 1'}, updated_at = ? WHERE id = ?`, coins, xp, Date.now(), p.id);
           rewards[p.id] = { coins, xp, won };
           if (won) winnerId = p.id;
         });
@@ -373,16 +466,21 @@ module.exports = function realtime(ctx, io) {
         for (const p of m.players) {
           const coins = outcome.success ? C.COOP.baseReward + left * C.COOP.perShotLeft : 0;
           const xp = outcome.success ? C.COOP.xp : 20;
-          db.run(`UPDATE users SET coins = coins + ?, xp = xp + ?${outcome.success ? ', coop_wins = coop_wins + 1' : ''}, updated_at = ? WHERE id = ?`, coins, xp, Date.now(), p.id);
+          if (!m.bots[p.id]) db.run(`UPDATE users SET coins = coins + ?, xp = xp + ?${outcome.success ? ', coop_wins = coop_wins + 1' : ''}, updated_at = ? WHERE id = ?`, coins, xp, Date.now(), p.id);
           rewards[p.id] = { coins, xp, won: !!outcome.success };
         }
       }
-      db.run('UPDATE matches SET status = ?, winner = ?, reason = ?, shots = ?, ended_at = ? WHERE id = ?', status, winnerId, outcome.reason || '', m.state.shots, Date.now(), m.id);
+      db.run('UPDATE matches SET status = ?, winner = ?, reason = ?, shots = ?, ended_at = ? WHERE id = ?', status, winnerId > 0 ? winnerId : null, outcome.reason || '', m.state.shots, Date.now(), m.id);
     });
+    const bot = m.players.find(p => m.bots[p.id]);
+    if (bot && !aborted && crypto.randomInt(10) < 7) {
+      const botWon = m.mode === 'pvp' ? rewards[bot.id] && rewards[bot.id].won : !!outcome.success;
+      botChat(m, bot, m.mode === 'coop' ? (botWon ? 'Great teamwork!' : 'So close!') : (botWon ? 'Good game' : ['Well played', 'Nice shot!', 'GG'][crypto.randomInt(3)]), Math.max(0, delayMs - 200));
+    }
     for (const p of m.players) userMatch.delete(p.id);
     later(() => {
       io.to('m:' + m.id).emit('match:over', { matchId: m.id, mode: m.mode, winner: outcome.winner ?? null, winnerId, success: outcome.success ?? null, reason: outcome.reason, rewards, aborted, state: m.state });
-      for (const p of m.players) { hub.userUpdated(p.id); for (const s of userSockets.get(p.id) || []) s.leave('m:' + m.id); }
+      for (const p of m.players) { if (m.bots[p.id]) continue; hub.userUpdated(p.id); for (const s of userSockets.get(p.id) || []) s.leave('m:' + m.id); }
       matches.delete(m.id);
     }, delayMs);
   }
@@ -405,13 +503,13 @@ module.exports = function realtime(ctx, io) {
     isOnline: id => userSockets.has(id),
     onlineCount: () => userSockets.size,
     userMatchId: id => userMatch.get(id) || null,
-    listMatches: () => [...matches.values()].filter(m => !m.over).map(m => ({ id: m.id, mode: m.mode, tableId: m.tableId, fee: m.fee, pot: m.pot, players: m.players.map(p => ({ id: p.id, name: p.name, connected: p.connected })), shots: m.state.shots, turn: m.state.turn, createdAt: m.createdAt })),
+    listMatches: () => [...matches.values()].filter(m => !m.over).map(m => ({ id: m.id, mode: m.mode, tableId: m.tableId, fee: m.fee, pot: m.pot, players: m.players.map(p => ({ id: p.id, name: p.name, connected: p.connected, bot: !!m.bots[p.id] })), shots: m.state.shots, turn: m.state.turn, createdAt: m.createdAt })),
     adminEndMatch(id) { const m = matches.get(id); if (!m || m.over) return false; finishMatch(m, { reason: 'Ended by administrator (fees refunded)' }, 0, true); return true; }
   });
 
   let lastStats = '';
   const statsTimer = setInterval(() => {
-    const stats = { online: userSockets.size, playing: userMatch.size, searching: userQueue.size };
+    const stats = { online: userSockets.size + botsLive(), playing: userMatch.size + botsLive(), searching: userQueue.size };
     const k = JSON.stringify(stats);
     if (k !== lastStats) { lastStats = k; io.emit('lobby:stats', stats); }
   }, 3000);

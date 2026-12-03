@@ -123,7 +123,7 @@ module.exports = function meRoutes(ctx) {
     const rows = db.all(`SELECT m.*, u1.display_name AS n1, u2.display_name AS n2 FROM matches m
       LEFT JOIN users u1 ON u1.id = m.p1 LEFT JOIN users u2 ON u2.id = m.p2
       WHERE (m.p1 = ? OR m.p2 = ?) AND m.status != 'live' ORDER BY m.created_at DESC LIMIT 20`, req.user.id, req.user.id);
-    res.json({ matches: rows.map(m => ({ id: m.id, mode: m.mode, tableId: m.table_id, fee: m.fee, p1: m.n1, p2: m.n2, winner: m.winner, won: m.mode === 'coop' ? m.status === 'success' : m.winner === req.user.id, status: m.status, reason: m.reason, shots: m.shots, at: m.created_at })) });
+    res.json({ matches: rows.map(m => ({ id: m.id, mode: m.mode, tableId: m.table_id, fee: m.fee, p1: m.n1 || (m.p1 == null ? m.bot_name : null), p2: m.n2 || (m.p2 == null ? m.bot_name : null), winner: m.winner, won: m.mode === 'coop' ? m.status === 'success' : m.winner === req.user.id, status: m.status, reason: m.reason, shots: m.shots, at: m.created_at })) });
   });
 
   return router;

@@ -183,10 +183,12 @@
         <label class="toggle"><input type="checkbox" id="sLanding"${s.landingEnabled ? ' checked' : ''}> Show landing page at <code>/</code></label>
         <label class="toggle"><input type="checkbox" id="sReg"${s.registrationEnabled ? ' checked' : ''}> Allow new sign-ups (need approval)</label>
         <label>Starting coins for new players</label><input id="sCoins" type="number" min="0" value="${s.startingCoins}">
+        <label class="toggle"><input type="checkbox" id="sBots"${s.botsEnabled ? ' checked' : ''}> Computer opponents when no one else is available</label>
+        <label>Seconds to search before a computer player joins</label><input id="sBotWait" type="number" min="1" max="300" value="${s.botWaitSeconds}">
       </div></div>
       <div style="margin-top:14px;text-align:right"><button class="btn-gold" id="sSave">Save settings</button></div>`;
     q('#sSave').addEventListener('click', async () => {
-      const b = { googleClientId: q('#sCid').value, publicBaseUrl: q('#sBase').value, landingEnabled: q('#sLanding').checked, registrationEnabled: q('#sReg').checked, startingCoins: Number(q('#sCoins').value) };
+      const b = { googleClientId: q('#sCid').value, publicBaseUrl: q('#sBase').value, landingEnabled: q('#sLanding').checked, registrationEnabled: q('#sReg').checked, startingCoins: Number(q('#sCoins').value), botsEnabled: q('#sBots').checked, botWaitSeconds: Number(q('#sBotWait').value) };
       const sec = q('#sSecret').value; if (sec) b.googleClientSecret = sec;
       if (q('#sClear') && q('#sClear').checked) b.clearGoogleSecret = true;
       try { await api('/api/admin/settings', { method: 'PUT', body: b }); toast('Settings saved'); renderSettings(); } catch (e) { toast(e.message, true); }
@@ -198,7 +200,7 @@
     const body = q('#admBody');
     try {
       const { matches } = await api('/api/admin/matches');
-      body.innerHTML = `<div class="card scroll-x"><table class="list"><thead><tr><th>Mode</th><th>Players</th><th>Pot</th><th>Shots</th><th>Started</th><th></th></tr></thead><tbody>${matches.map(m => `<tr data-id="${esc(m.id)}"><td>${m.mode === 'coop' ? 'Co-op' : esc((C.getTable(m.tableId) || {}).name || m.tableId)}</td><td>${m.players.map(p => esc(p.name) + (p.connected ? '' : ' (dc)')).join(' vs ')}</td><td><span class="coin">${fmt(m.pot)}</span></td><td>${m.shots}</td><td class="muted">${new Date(m.createdAt).toLocaleTimeString()}</td><td><button class="btn-sm btn-red" data-end>End &amp; refund</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No live matches</td></tr>'}</tbody></table></div>`;
+      body.innerHTML = `<div class="card scroll-x"><table class="list"><thead><tr><th>Mode</th><th>Players</th><th>Pot</th><th>Shots</th><th>Started</th><th></th></tr></thead><tbody>${matches.map(m => `<tr data-id="${esc(m.id)}"><td>${m.mode === 'coop' ? 'Co-op' : esc((C.getTable(m.tableId) || {}).name || m.tableId)}</td><td>${m.players.map(p => esc(p.name) + (p.bot ? ' <span class="badge">computer</span>' : '') + (p.connected ? '' : ' (dc)')).join(' vs ')}</td><td><span class="coin">${fmt(m.pot)}</span></td><td>${m.shots}</td><td class="muted">${new Date(m.createdAt).toLocaleTimeString()}</td><td><button class="btn-sm btn-red" data-end>End &amp; refund</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No live matches</td></tr>'}</tbody></table></div>`;
       body.querySelectorAll('[data-end]').forEach(b => b.addEventListener('click', async () => {
         try { await api(`/api/admin/matches/${encodeURIComponent(b.closest('tr').dataset.id)}/end`, { method: 'POST' }); toast('Match ended, fees refunded'); renderMatches(); } catch (e) { toast(e.message, true); }
       }));

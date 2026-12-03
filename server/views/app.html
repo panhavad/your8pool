@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en" data-version="{{V}}">
 <head>
   <meta charset="utf-8">
@@ -47,31 +47,37 @@
 
   <section id="gameView" class="game-wrap hidden">
     <div class="hud">
+      <button class="menu-btn" id="menuBtn" title="Menu" aria-label="Menu"><span></span><span></span><span></span></button>
       <div class="pcard" id="pc0">
-        <div class="avwrap"><svg class="ring" viewBox="0 0 50 50"><circle class="bg" cx="25" cy="25" r="22.5"/><circle class="fg" cx="25" cy="25" r="22.5" stroke-dasharray="141.4" stroke-dashoffset="141.4"/></svg><div class="av"></div></div>
-        <div><div class="pname"></div><div class="pmeta"></div><div class="groupballs"></div></div>
+        <div class="pinfo"><div class="prow"><div class="lvl-star" title="Level"><b></b></div><div class="pname"></div></div><div class="groupballs"></div><div class="pmeta"></div></div>
+        <div class="avwrap"><svg class="ring" viewBox="0 0 50 50"><path class="bg" pathLength="141.4" d="M25 2.5H39.5A8 8 0 0 1 47.5 10.5V39.5A8 8 0 0 1 39.5 47.5H10.5A8 8 0 0 1 2.5 39.5V10.5A8 8 0 0 1 10.5 2.5Z"/><path class="fg" pathLength="141.4" stroke-dasharray="141.4" stroke-dashoffset="141.4" d="M25 2.5H39.5A8 8 0 0 1 47.5 10.5V39.5A8 8 0 0 1 39.5 47.5H10.5A8 8 0 0 1 2.5 39.5V10.5A8 8 0 0 1 10.5 2.5Z"/></svg><div class="av"></div></div>
       </div>
-      <div class="pot"><div class="lbl" id="potLbl">Prize</div><div class="val" id="potVal"></div><div class="venue" id="potVenue"></div></div>
+      <div class="pot" id="potBox">
+        <svg class="stack" viewBox="0 0 40 30" aria-hidden="true"><g stroke="#7a4f06" stroke-width="1"><ellipse cx="11" cy="25" rx="9" ry="3.4" fill="#e9a91c"/><path d="M2 21v4a9 3.4 0 0 0 18 0v-4z" fill="#d38f10"/><ellipse cx="11" cy="21" rx="9" ry="3.4" fill="#ffd25a"/><path d="M2 16v5a9 3.4 0 0 0 18 0v-5z" fill="#d38f10"/><ellipse cx="11" cy="16" rx="9" ry="3.4" fill="#ffd25a"/><path d="M20 19v6a9 3.4 0 0 0 18 0v-6z" fill="#d38f10"/><ellipse cx="29" cy="19" rx="9" ry="3.4" fill="#ffd25a"/><path d="M20 11v8a9 3.4 0 0 0 18 0v-8z" fill="#d38f10"/><ellipse cx="29" cy="11" rx="9" ry="3.4" fill="#ffd25a"/><path d="M11 5v6a9 3.4 0 0 0 18 0V5z" fill="#d38f10"/><ellipse cx="20" cy="5" rx="9" ry="3.4" fill="#ffe27f"/></g></svg>
+        <div class="val" id="potVal"></div><div class="lbl" id="potLbl"></div><div class="venue" id="potVenue"></div>
+      </div>
       <div class="pcard right" id="pc1">
-        <div class="avwrap"><svg class="ring" viewBox="0 0 50 50"><circle class="bg" cx="25" cy="25" r="22.5"/><circle class="fg" cx="25" cy="25" r="22.5" stroke-dasharray="141.4" stroke-dashoffset="141.4"/></svg><div class="av"></div></div>
-        <div><div class="pname"></div><div class="pmeta"></div><div class="groupballs"></div></div>
+        <div class="avwrap"><svg class="ring" viewBox="0 0 50 50"><path class="bg" pathLength="141.4" d="M25 2.5H39.5A8 8 0 0 1 47.5 10.5V39.5A8 8 0 0 1 39.5 47.5H10.5A8 8 0 0 1 2.5 39.5V10.5A8 8 0 0 1 10.5 2.5Z"/><path class="fg" pathLength="141.4" stroke-dasharray="141.4" stroke-dashoffset="141.4" d="M25 2.5H39.5A8 8 0 0 1 47.5 10.5V39.5A8 8 0 0 1 39.5 47.5H10.5A8 8 0 0 1 2.5 39.5V10.5A8 8 0 0 1 10.5 2.5Z"/></svg><div class="av"></div></div>
+        <div class="pinfo"><div class="prow"><div class="pname"></div><div class="lvl-star" title="Level"><b></b></div></div><div class="groupballs"></div><div class="pmeta"></div></div>
       </div>
+      <button class="spin-mini" id="spinBtn" title="Spin" aria-label="Spin"><i class="dot"></i></button>
     </div>
     <div class="table-area">
-      <div class="power"><div class="lbl">Power</div><div class="track" id="powerTrack"><div class="fill"></div><div class="cueimg"></div></div><div class="pct">0%</div></div>
+      <div class="power" title="Drag the cue down and release to shoot"><div class="track" id="powerTrack"><div class="fill"></div><div class="cueimg"></div></div><div class="pct">0%</div></div>
       <div class="canvas-holder"><canvas id="poolCanvas"></canvas><div class="chat-log" id="chatLog"></div><div id="banner" class="banner hidden"></div></div>
-      <div class="side-col">
-        <div class="side-lbl">Spin</div><div class="spinpad" id="spinPad"><div class="dot"></div></div>
-        <button class="btn-sm btn-ghost" id="spinReset">Center</button>
-        <div class="side-lbl">Fine aim</div><div class="finetune" id="fineTune" title="Drag to fine-tune your aim"></div>
-        <button class="btn-sm btn-ghost" id="muteBtn" title="Sound"><svg class="i"><use href="#i-sound"/></svg></button>
-      </div>
+      <div class="side-col"><div class="finetune" id="fineTune" title="Drag to fine-tune your aim"></div></div>
     </div>
-    <div class="game-bottom">
-      <div class="status-line" id="statusLine"></div>
-      <div class="quickchat" id="quickChat"></div>
-      <button id="restartBtn" class="btn-sm hidden">Re-rack</button>
-      <button id="resignBtn" class="btn-red btn-sm"><svg class="i"><use href="#i-flag"/></svg><span>Resign</span></button>
+    <div class="game-bottom"><div class="status-line" id="statusLine"></div></div>
+    <div class="spin-pop hidden" id="spinPop">
+      <div class="spin-title">Cue ball spin</div>
+      <div class="spinpad" id="spinPad"><div class="dot"></div></div>
+      <button class="btn-sm btn-ghost" id="spinReset">Center</button>
+    </div>
+    <div class="game-menu hidden" id="gameMenu">
+      <button class="btn-ghost" id="muteBtn" title="Sound"><svg class="i"><use href="#i-sound"/></svg><span>Sound on</span></button>
+      <button class="btn-ghost hidden" id="restartBtn">Re-rack</button>
+      <button class="btn-red" id="resignBtn"><svg class="i"><use href="#i-flag"/></svg><span>Resign</span></button>
+      <div class="quickchat" id="quickChat"><div class="menu-lbl">Quick chat</div></div>
     </div>
   </section>
 
@@ -83,7 +89,6 @@
   <script src="/shared/physics.js?v={{V}}"></script>
   <script src="/shared/rules.js?v={{V}}"></script>
   <script src="/js/game.js?v={{V}}"></script>
-  <script src="/js/venues.js?v={{V}}"></script>
   <script src="/js/admin.js?v={{V}}"></script>
   <script src="/js/app.js?v={{V}}"></script>
 </body>

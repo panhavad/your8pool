@@ -1,17 +1,21 @@
-# 🎱 Your8Pool
+﻿# 🎱 Your8Pool
 
 A browser-based **online 8-ball pool** game inspired by Miniclip's *8 Ball Pool*, written in plain JavaScript (Node.js + Canvas, no build step). The challenge areas are **Cambodian provinces and their landmark temples**, from Wat Phnom to Angkor Wat.
 
-- **Online 1v1** at eight Cambodian venues with entry fees, prize pots, XP and level unlocks (each venue has its own cloth colour and brass nameplate)
+- **Online 1v1** at eight Cambodian venues with entry fees, prize pots, XP and level unlocks (each venue has a real photo of its temple, its own cloth colour and a brass nameplate)
 - **Pro 8-ball rules** like the original: open table, groups, fouls with ball-in-hand, **called pocket for the 8-ball** (wrong pocket or scratch on the 8 loses)
 - **Co-op Clear (Tonlé Sap)**: two players take turns to clear the whole rack within 40 shots and share the reward
+- **Computer opponents with real names**: if nobody pairs with you within a few seconds (default 8 s, set by the admin), a computer player such as *Sok Dara* or *Carlos Mendes* takes the seat, in 1v1 and co-op. It is a level close to yours, has its own cue, aims the cue on screen like a person, calls its 8-ball pocket, chats ("Good luck!", "Good game") and plays with human-like aim error. It plans every shot with the same server physics and rules (no cheating), costs no entry fee, is not an account, and is shown as *computer* only in the admin's live-match list
 - **Private rooms**: play a friend with a 6-character room code (1v1 or co-op). **Practice** mode is offline with no coins
-- **Realistic table & balls**: a pre-rendered 3D table (wood-grain rails, brass pocket plates, cloth texture, lamp-lit felt, cushion shadows, deep pockets) and **per-pixel shaded balls that physically roll** (numbers and stripes rotate over the sphere), lamp highlights and shadows, pocket-drop animation, motion trails, cue strike & follow-through, filtered-noise sound
-- Controls: aiming guideline with ghost ball & deflection lines, pull-back power bar, top/back/side **spin**, **fine-aim wheel**, ball-in-hand, ring shot-clock, quick chat, reconnect after disconnect
+- **Arcade-style table & realistic balls** (8 Ball Pool look): every venue has its own vivid spot-lit cloth and decorated rails - **tribal wood band**, **black lacquer with silver/gold filigree** around every pocket, or **stitched red leather** - with deep pocket cups, inlaid sights and a metal venue nameplate, plus **per-pixel shaded balls that physically roll** (numbers and stripes rotate over the sphere), lamp highlights, pocket-drop animation, motion trails, cue strike & follow-through, filtered-noise sound, and a victory fanfare / defeat sting at the end of every frame (respects the mute button)
+- **Ball-return tray**: every potted object ball drops into its pocket, then rolls down a channel beside the table (rotating, with a soft click and bounce) and lines up in potting order, so you always see which balls are already in; rejoining a match restores the tray
+- Full-screen match view: green menu button (sound, re-rack, resign, quick chat), level stars, name bars with **7 ball slots per player**, square avatars with a draining **shot-clock frame**, coin-stack stake box, a **cue-ball spin button** (opens the spin pad), vertical **cue power slider**, aiming guideline with ghost ball & deflection lines, **fine-aim wheel**, ball-in-hand, reconnect after disconnect
 - **Cues with Force / Aim / Spin / Time stats** (Time adds shot-clock seconds), **Spin & Win** daily wheel, VS intro, rankings with win rate, match history
+- **Money flow animations**: coins fly along arcs between the balance and where they go or come from (Spin & Win reward ? balance, entry fee ? prize pot, pot ? winner's card, winnings ? balance, cue purchase ? shop button). The header balance counts coin by coin as they land, with a soft tick sound, a green/red pill flash and a floating +N / ?N
 - **Sign in with Google** (client ID/secret configured in the admin UI) or username/password, **2FA** with any authenticator app
 - **First account becomes the administrator**; new users need **admin approval**
 - **Admin panel**: approve / add / remove users, reset passwords & 2FA, edit **name, username, level, XP, coins, wins/losses, cues, role**, end live matches (with refund), settings, audit log
+- Professional, low-key interface for the lobby and menus (graphite surfaces, 1 px borders, flat controls, a single muted brass accent); matches switch to an immersive full-screen arcade table
 - Landing page with a live self-playing table (toggle in admin settings), instant cache-busting on every server update
 
 ![Lobby - Challenge areas of Cambodia](docs/screenshots/lobby.png)
@@ -23,6 +27,18 @@ A browser-based **online 8-ball pool** game inspired by Miniclip's *8 Ball Pool*
 | Cues (Force/Aim/Spin/Time) | Admin - users | Admin - edit any player | Admin - Google SSO settings |
 |---|---|---|---|
 | ![Shop](docs/screenshots/shop.png) | ![Users](docs/screenshots/admin-users.png) | ![Edit user](docs/screenshots/admin-edit-user.png) | ![Settings](docs/screenshots/admin-settings.png) |
+
+| Money flow - Spin & Win coins flying to the balance | Victory - pot flies to the winner, winnings to the balance |
+|---|---|
+| ![Money flow](docs/screenshots/money-flow.png) | ![Victory](docs/screenshots/money-flow-win.png) |
+
+| Nobody online - computer opponent "Carlos Mendes" lining up his next shot |
+|---|
+| ![Computer opponent](docs/screenshots/bot-opponent.png) |
+
+| Brighter table, clear pockets and the ball-return tray (potted balls line up on the right) |
+|---|
+| ![Ball tray](docs/screenshots/ball-tray.png) |
 
 ### Venues
 
@@ -38,6 +54,21 @@ A browser-based **online 8-ball pool** game inspired by Miniclip's *8 Ball Pool*
 | Angkor Wat | Siem Reap | អង្គរវត្ត · សៀមរាប | 50,000 | 100,000 | 12 |
 
 Table ids from earlier versions (`downtown`, `london`, `sydney`, `moscow`, `tokyo`, `vegas`) still resolve to the venue with the same entry fee, so old match history and clients keep working.
+
+#### Venue photo credits
+
+The venue photos are from [Wikimedia Commons](https://commons.wikimedia.org/), resized to 800 px wide, and used under their Creative Commons licenses. Each card also shows its credit and links to the original.
+
+| Venue | Photo | Author | License |
+|---|---|---|---|
+| Wat Phnom | [Wat Phnom Doun Penh.jpg](https://commons.wikimedia.org/wiki/File:Wat_Phnom_Doun_Penh.jpg) | Khmerloy9 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Wat Sampov Pram | [05-Wat Sampov Pram-nX-1.jpg](https://commons.wikimedia.org/wiki/File:05-Wat_Sampov_Pram-nX-1.jpg) | PsamatheM | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Wat Ek Phnom | [Ek Phnom3.JPG](https://commons.wikimedia.org/wiki/File:Ek_Phnom3.JPG) | Clemens Schmillen | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Sambor Prei Kuk | [One of many temples in Sambor Prei Kuk.jpg](https://commons.wikimedia.org/wiki/File:One_of_many_temples_in_Sambor_Prei_Kuk.jpg) | Chanrasmey Miech | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Banteay Chhmar | [Banteay Chhmar Temple Entrance.JPG](https://commons.wikimedia.org/wiki/File:Banteay_Chhmar_Temple_Entrance.JPG) | Andrew Marino | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| Prasat Preah Vihear | [03 Prasat Preah Vihear-nX-06478.jpg](https://commons.wikimedia.org/wiki/File:03_Prasat_Preah_Vihear-nX-06478.jpg) | PsamatheM | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Bayon | [Bayon, Angkor Thom, Camboya, 2013-08-17, DD 37.JPG](https://commons.wikimedia.org/wiki/File:Bayon,_Angkor_Thom,_Camboya,_2013-08-17,_DD_37.JPG) | Diego Delso | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| Angkor Wat | [Angkor Wat.jpg](https://commons.wikimedia.org/wiki/File:Angkor_Wat.jpg) | Bjørn Christian Tørrissen | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
 ---
 
@@ -91,7 +122,7 @@ flowchart LR
     APP --> UI[app.js<br/>lobby / shop / profile / HUD]
     APP --> ADM[admin.js<br/>admin panel]
     APP --> GAME[game.js<br/>3D table + ball shader + input]
-    APP --> VEN[venues.js<br/>temple silhouettes]
+    APP --> IMG[img/venues/*.jpg<br/>temple photos]
     GAME --> SH1[shared/physics.js<br/>shared/rules.js<br/>shared/constants.js]
   end
   subgraph Server[Node.js server]
@@ -100,6 +131,8 @@ flowchart LR
     EX --> ME[routes/me.js<br/>profile, shop, daily, leaderboard]
     EX --> ADMR[routes/admin.js<br/>users, settings, matches, audit]
     IO[Socket.IO realtime.js<br/>queues, rooms, matches, timers]
+    IO --> BOT[bot.js<br/>computer player: shot planner,<br/>real-sounding names, skill]
+    BOT --> SH2
     IO --> SH2[shared/physics.js + rules.js<br/>authoritative simulation]
     AUTH & ME & ADMR & IO --> DB[(SQLite node:sqlite<br/>users, sessions, settings,<br/>matches, audit_log)]
     ADMR <-- hub --> IO
@@ -110,10 +143,10 @@ flowchart LR
 ```
 
 ```
-server/   app.js (bootstrap, security, pages) · db.js · session.js · totp.js · realtime.js · routes/{auth,me,admin}.js · views/*.html
+server/   app.js (bootstrap, security, pages) · db.js · session.js · totp.js · realtime.js · bot.js (computer player) · routes/{auth,me,admin}.js · views/*.html
 shared/   physics.js (deterministic engine) · rules.js (8-ball incl. called pocket + co-op rules) · constants.js (Cambodian venues, cues, XP, Spin & Win)
-public/   css/style.css · js/{common,login,app,game,venues,admin,landing}.js · img/
-tests/    physics · rules · constants · totp · api · realtime · security        scripts/run-tests.js → test-reports/
+public/   css/style.css · js/{common,login,app,game,admin,landing}.js · img/ (venues/ = temple photos)
+tests/    physics · rules · constants · totp · api · realtime · bot · security        scripts/run-tests.js → test-reports/
 ```
 
 ## Workflows
@@ -198,6 +231,30 @@ sequenceDiagram
   Note over RT: private rooms: room:create → code → room:join (same flow)
 ```
 
+### Computer opponent when nobody else is searching
+
+```mermaid
+sequenceDiagram
+  actor P as Player
+  participant RT as realtime.js
+  participant B as bot.js
+  participant DB
+  P->>RT: queue:join {tableId}
+  RT-->>P: queued (timer: bot_wait_seconds + 0-2.5 s)
+  Note over RT: a human joining the same queue first cancels the timer
+  RT->>B: makeBot: real-sounding name, level ≈ player, cue, skill
+  RT->>DB: TX: player pays fee, INSERT match (p = NULL, bot_name)
+  RT-->>P: match:start (opponent looks like any player)
+  loop each bot turn
+    RT->>B: plan(state): ghost-ball pots, ball-in-hand spots, safeties,<br/>each simulated with physics.js + rules.js, best kept
+    B-->>RT: shot + aim error by skill
+    RT-->>P: match:aim frames (cue swings into line, power pull-back)
+    RT->>RT: executeShot (same path as a human shot)
+    RT-->>P: match:shot
+  end
+  RT->>DB: finishMatch: only the human's coins/XP/W-L change
+```
+
 ### Shot (server-authoritative physics)
 
 ```mermaid
@@ -247,15 +304,15 @@ The shot clock is 30 s plus the equipped cue's **Time** stat (Standard +0 s … 
 ```mermaid
 flowchart LR
   subgraph Once per resize / venue
-    T1[Wood rails + grain + lacquer + bevels] --> T2[Brass pocket plates, diamonds,<br/>venue nameplate]
-    T2 --> T3[Cloth colour + grain noise +<br/>lamp light pools + vignette]
-    T3 --> T4[Cushions with nose highlight,<br/>cast shadows, deep pockets]
+    T1[Venue theme: rail slabs with bevels +<br/>wood grain / leather padding / lacquer] --> T2[Tribal band, filigree scrolls + pocket crowns<br/>or stitching, sights, venue nameplate]
+    T2 --> T3[Vivid cloth under an elliptical<br/>spotlight + grain noise]
+    T3 --> T4[Cushions with nose highlight,<br/>cast shadows, pocket cups cut into the rail]
     T4 --> L[(Table layer canvas)]
   end
   subgraph Every frame
-    SIM[Deterministic sim step<br/>same as server] --> ROT[Orientation update<br/>ω = ẑ × v / R per ball]
-    ROT --> SH[Per-pixel sphere shader:<br/>stripe band + number disks in ball space,<br/>Blinn-Phong from 2 lamps, felt bounce]
-    SH --> DRAW[Draw: table layer → lamp shadows →<br/>pocket drops → balls + trails → guide → cue]
+    SIM[Deterministic sim step<br/>same as server] --> ROT[Angular velocity per ball relaxes toward<br/>rolling ω = ẑ × v / R: skid, carry-over spin,<br/>cue top/back/side spin, smooth spin-down]
+    ROT --> SH[Per-pixel sphere shader:<br/>stripe band + number disks in ball space,<br/>rotational motion blur, Blinn-Phong from 2 lamps]
+    SH --> DRAW[Draw: table layer → light lamp shadows →<br/>pocket drops → balls + trails → return tray<br/>(gravity roll, bounce, potting order) → guide → cue]
     L --> DRAW
   end
 ```
@@ -298,7 +355,7 @@ flowchart LR
   U --> RM[Remove user]
   U --> RP[Reset password → shown once]
   U --> R2[Reset 2FA]
-  A --> ST[Settings: Google ID/secret, public URL,<br/>landing page, sign-ups, starting coins]
+  A --> ST[Settings: Google ID/secret, public URL,<br/>landing page, sign-ups, starting coins,<br/>computer opponents on/off + wait seconds]
   A --> LM[Live matches: end & refund]
   A --> AL[Audit log]
   ED & RM & RP & R2 & ST --> LOG[(audit_log)]
@@ -341,14 +398,15 @@ Run `npm test` - it runs every suite with Node's built-in test runner plus `npm 
 |---|---|---|
 | `physics.test.js` | 8 | rack, determinism, corner/side pots, draw & follow spin, placement validation, 120-shot fuzz (no ball escapes), ray-cast, input clamping |
 | `rules.test.js` | 15 | break, groups, scratch, wrong ball, no-rail, 8-ball win/loss/respot, **called pocket**, timeout, co-op success/failure/penalties, practice |
-| `constants.test.js` | 4 | Cambodian venues with Khmer names, **legacy table ids keep their fees**, cue Time stat → shot clock, Spin & Win values |
+| `constants.test.js` | 5 | Cambodian venues with Khmer names, **legacy table ids keep their fees**, cue Time stat → shot clock, Spin & Win values, every venue photo exists with a CC credit |
 | `totp.test.js` | 3 | RFC 6238 vectors, window, replay rejection |
 | `api.test.js` | 15 | first-user admin, pending lock-out, login/logout, daily reward, shop, admin edit level/coins/name/cues, last-admin guard, add/remove/reset password, full 2FA flow, settings secrecy & landing toggle, Google SSO (mocked token endpoint, state/CSRF checks), audit log |
 | `realtime.test.js` | 11 | pending users blocked, live approval push, table locks, matchmaking & fees, turn/shot validation, aim relay, chat, reconnect/rejoin, resign payout, private co-op room, admin end & refund, kicked on delete |
+| `bot.test.js` | 5 | bot pots a makeable ball and keeps the turn, calls the 8-ball pocket and wins, full bot-vs-bot frame with only legal placements, real-sounding unique names, realtime: disabled → no bot, enabled → bot seat with real name (hidden from players, flagged for admin), only the human pays, bot aims & shoots, history shows its name |
 | `security.test.js` | 15 | headers/CSP, cookie flags, CSRF, authz on every admin route, mass assignment, secret leakage, XSS, injection, malformed bodies, forged sessions, path traversal, WebSocket auth/origin, cache headers, brute-force rate limit, pending users blocked |
 
-**Latest result: 71 / 71 passed, `npm audit`: 0 vulnerabilities** - see [`test-reports/latest.md`](test-reports/latest.md).
+**Latest result: 77 / 77 passed, `npm audit`: 0 vulnerabilities** - see [`test-reports/latest.md`](test-reports/latest.md).
 
 ### Backward compatibility
 
-Database changes are additive (`CREATE TABLE IF NOT EXISTS`, default settings inserted with `INSERT OR IGNORE`, `schema_version` table for future migrations). API responses only add fields. Run `npm test` after every feature change; the report is written to `test-reports/` each time.
+Database changes are additive (`CREATE TABLE IF NOT EXISTS`, default settings inserted with `INSERT OR IGNORE`, `schema_version` table for future migrations, `ALTER TABLE ... ADD COLUMN` only when the column is missing - e.g. `matches.bot_name`). API responses only add fields. Run `npm test` after every feature change; the report is written to `test-reports/` each time.

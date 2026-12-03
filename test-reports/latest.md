@@ -1,15 +1,16 @@
 # Your8Pool test report
 
-- **Date:** 2026-12-02T16:56:21.842Z
+- **Date:** 2026-12-03T16:32:39.173Z
 - **Node:** v26.13.0
-- **Result:** ✅ **PASSED** - 71/71 passed, 0 failed, 0 skipped (11.2 s)
+- **Result:** ✅ **PASSED** - 77/77 passed, 0 failed, 0 skipped (25.2 s)
 
 ## Suites
 
 | Suite | Passed | Failed |
 |---|---|---|
 | `tests/api.test.js` | 15 | 0 |
-| `tests/constants.test.js` | 4 | 0 |
+| `tests/bot.test.js` | 5 | 0 |
+| `tests/constants.test.js` | 5 | 0 |
 | `tests/physics.test.js` | 8 | 0 |
 | `tests/realtime.test.js` | 11 | 0 |
 | `tests/rules.test.js` | 15 | 0 |
@@ -41,12 +42,21 @@
 - ✅ leaderboard and history endpoints respond
 - ✅ admin audit log records actions
 
+### bot.test.js
+
+- ✅ bot pots a makeable ball with its own group and keeps the turn
+- ✅ bot calls a pocket on the 8-ball and wins with it
+- ✅ a full bot-vs-bot frame finishes with only legal cue-ball placements
+- ✅ bot names look like real people and avoid names already in use
+- ✅ realtime: a computer player fills the seat when nobody else is searching
+
 ### constants.test.js
 
 - ✅ venues are Cambodian provinces with temples, sorted by stake
 - ✅ legacy table ids still resolve with the same entry fee (backward compatible)
 - ✅ cue Time stat extends the shot clock; old cue ids are kept
 - ✅ Spin & Win wheel values stay within the daily range
+- ✅ every venue has a bundled photo with a Creative Commons credit
 
 ### physics.test.js
 

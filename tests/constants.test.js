@@ -36,3 +36,15 @@ test('cue Time stat extends the shot clock; old cue ids are kept', () => {
 test('Spin & Win wheel values stay within the daily range', () => {
   for (const v of C.DAILY_WHEEL) assert.ok(v >= C.DAILY.min && v <= C.DAILY.max);
 });
+
+test('every venue has a bundled photo with a Creative Commons credit', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  for (const t of C.TABLES) {
+    const file = path.join(__dirname, '..', 'public', t.photo);
+    assert.ok(fs.existsSync(file), `${t.id} photo missing`);
+    assert.ok(fs.statSync(file).size > 20000, `${t.id} photo too small`);
+    assert.ok(t.credit && t.credit.author, `${t.id} author`);
+    assert.match(t.credit.license, /^CC BY(-SA)? [34]\.0$/);
+    assert.match(t.credit.source, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+  }
+});

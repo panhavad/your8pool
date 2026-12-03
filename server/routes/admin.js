@@ -157,6 +157,8 @@ module.exports = function adminRoutes(ctx) {
       landingEnabled: db.getSetting('landing_enabled') === '1',
       registrationEnabled: db.getSetting('registration_enabled') === '1',
       startingCoins: Number(db.getSetting('starting_coins')) || 0,
+      botsEnabled: db.getSetting('bots_enabled') === '1',
+      botWaitSeconds: Number(db.getSetting('bot_wait_seconds')) || 8,
       googleRedirectUri: ctx.googleRedirectUri(req)
     };
   }
@@ -186,6 +188,12 @@ module.exports = function adminRoutes(ctx) {
       const v = S.int(b.startingCoins, 0, 1e9);
       if (v === null) return res.status(400).json({ error: 'Invalid starting coins' });
       db.setSetting('starting_coins', v); changes.push('starting_coins');
+    }
+    if (b.botsEnabled !== undefined) { db.setSetting('bots_enabled', b.botsEnabled ? '1' : '0'); changes.push('bots_enabled'); }
+    if (b.botWaitSeconds !== undefined) {
+      const v = S.int(b.botWaitSeconds, 1, 300);
+      if (v === null) return res.status(400).json({ error: 'Bot wait must be 1-300 seconds' });
+      db.setSetting('bot_wait_seconds', v); changes.push('bot_wait_seconds');
     }
     db.audit(req.user.id, 'admin_settings', null, { changes });
     res.json({ settings: settingsView(req) });

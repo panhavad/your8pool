@@ -8,6 +8,7 @@
   let me = null, meta = null, socket = null, route = 'lobby', lobbyStats = { online: 0, playing: 0, searching: 0 };
   let match = null, clockOffset = 0, turnDeadline = 0, pendingOver = null, waitingModal = null;
   const QUICK = ['Good luck!', 'Nice shot!', 'Oops!', 'Well played', 'Thanks!', 'Hurry up!'];
+  const STAR_COLORS = ['#3f86ff', '#47c93a', '#a24bff', '#ff4d4d', '#ffb21f']; // level badge colour every 5 levels
 
   // ---------------- helpers ----------------
   function modal(html, opts) {
@@ -23,9 +24,11 @@
   function closeModals() { $('modalRoot').innerHTML = ''; waitingModal = null; }
   function ballChip(id, gone) {
     const s = document.createElement('span');
-    s.className = 'gball' + (id >= 9 ? ' stripe' : '') + (gone ? ' gone' : '');
-    s.style.background = PoolGame.ballColor(id);
+    if (gone) { s.className = 'gball empty'; return s; }
+    s.className = 'gball' + (id >= 9 ? ' stripe' : '');
+    s.style.setProperty('--c', PoolGame.ballColor(id));
     s.title = String(id);
+    const n = document.createElement('i'); n.textContent = id; s.appendChild(n);
     return s;
   }
   function tableById(id) { return C.getTable(id); }
@@ -34,8 +37,75 @@
     return Math.max(0, Math.min(100, ((u.xp - cur) / (next - cur)) * 100));
   }
 
+  // ---------------- animated coin balance ----------------
+  let coinShown = null, coinHold = 0, coinRaf = 0;
+  function showCoins(v) { coinShown = v; $('hdrCoins').textContent = fmt(Math.round(v)); }
+  function pillState(cls) {
+    const pill = $('hdrCoins').parentElement;
+    pill.classList.remove('gain', 'spend'); if (cls) pill.classList.add(cls);
+    clearTimeout(pillState.t); pillState.t = setTimeout(() => pill.classList.remove('gain', 'spend'), 900);
+  }
+  function coinDelta(amount) {
+    if (!amount) return;
+    const r = coinPill().getBoundingClientRect();
+    const d = document.createElement('div');
+    d.className = 'coin-delta ' + (amount > 0 ? 'up' : 'down');
+    d.textContent = (amount > 0 ? '+' : '−') + fmt(Math.abs(amount));
+    d.style.left = (r.left + r.width / 2 - 20) + 'px'; d.style.top = (r.bottom + 4) + 'px';
+    document.body.appendChild(d); setTimeout(() => d.remove(), 1200);
+  }
+  function tweenCoins(to, ms) {
+    cancelAnimationFrame(coinRaf);
+    const from = coinShown == null ? to : coinShown;
+    if (Math.round(from) === Math.round(to)) { showCoins(to); return; }
+    pillState(to > from ? 'gain' : 'spend');
+    const t0 = performance.now(), dur = ms || 650;
+    const stepFn = now => { const p = Math.min(1, (now - t0) / dur); showCoins(from + (to - from) * (1 - Math.pow(1 - p, 3))); if (p < 1) coinRaf = requestAnimationFrame(stepFn); };
+    coinRaf = requestAnimationFrame(stepFn);
+  }
+  /** Fly `amount` coins between two elements; the header balance moves coin by coin. dir: 'in' to the balance, 'out' from it. */
+  function moneyFlow(fromEl, toEl, amount, dir) {
+    if (!amount || !fromEl || !toEl) return Promise.resolve();
+    coinHold++;
+    const start = coinShown == null ? me.coins : coinShown;
+    const sign = dir === 'out' ? -1 : 1;
+    const n = Math.max(4, Math.min(16, Math.round(Math.log10(Math.abs(amount) + 1) * 4)));
+    pillState(sign > 0 ? 'gain' : 'spend');
+    if (sign < 0) coinDelta(-amount);
+    return UI.coinFlow(fromEl, toEl, n, {
+      onEach: (i, total) => {
+        if (game && !game.muted) game.coinTick(i);
+        cancelAnimationFrame(coinRaf);
+        showCoins(start + sign * amount * (i + 1) / total);
+      }
+    }).then(() => {
+      if (sign > 0) coinDelta(amount);
+      coinHold = Math.max(0, coinHold - 1);
+      if (!coinHold) tweenCoins(me.coins, 300);
+    });
+  }
+  // in a match the header is hidden: coins fly from/to your own avatar in the game HUD instead
+  const coinPill = () => {
+    const pill = $('hdrCoins').parentElement;
+    if (pill.offsetWidth || !match) return pill;
+    const mine = $('pc' + (match.myIndex || 0));
+    return (mine && mine.querySelector('.avwrap')) || pill;
+  };
+  /** Freeze the shown balance before an API call so the socket 'me' update cannot jump ahead of the coin flow. */
+  function holdCoins() {
+    cancelAnimationFrame(coinRaf);
+    const value = coinShown == null ? me.coins : coinShown;
+    coinHold++;
+    let done = false;
+    return {
+      value,
+      release() { if (done) return; done = true; coinHold = Math.max(0, coinHold - 1); if (!coinHold) tweenCoins(me.coins, 300); }
+    };
+  }
+
   function renderHeader() {
-    $('hdrCoins').textContent = fmt(me.coins);
+    if (coinShown == null) showCoins(me.coins);
+    else if (!coinHold) tweenCoins(me.coins);
     $('hdrLevel').textContent = me.level;
     $('hdrXp').style.width = levelProgress(me) + '%';
     const av = $('hdrAvatar'); av.innerHTML = ''; const a = UI.avatar(me.displayName, me.id); a.title = me.displayName; av.appendChild(a);
@@ -113,9 +183,10 @@
       const card = document.createElement('div');
       card.className = 'table-card' + (lockedLvl ? ' locked' : '');
       card.style.animationDelay = (i * 40) + 'ms';
-      card.innerHTML = `<div class="head">${Venues.sky(t)}${Venues.skyline(t.skyline)}
-          <div class="txt"><div class="prov">${esc(t.province)}<span class="km">${esc(t.provinceKm)}</span></div><h3>${esc(t.temple)}</h3><div class="tkm km">${esc(t.templeKm)}</div></div></div>
-        <div class="felt-strip" style="background:linear-gradient(90deg, ${t.felt}, ${t.accent})"></div>
+      card.innerHTML = `<div class="head"><img class="photo" src="${esc(t.photo)}?v=${UI.APP_VERSION}" alt="${esc(t.temple)}, ${esc(t.province)}" loading="lazy" style="object-position:${esc((t.credit && t.credit.pos) || 'center')}"><div class="shade"></div>
+          <div class="txt"><div class="prov">${esc(t.province)}<span class="km">${esc(t.provinceKm)}</span></div><h3>${esc(t.temple)}</h3><div class="tkm km">${esc(t.templeKm)}</div></div>
+          ${t.credit ? `<a class="credit" href="${esc(t.credit.source)}" target="_blank" rel="noopener noreferrer" title="Photo: ${esc(t.credit.author)}, ${esc(t.credit.license)} via Wikimedia Commons">© ${esc(t.credit.author)} · ${esc(t.credit.license)}</a>` : ''}</div>`
+        + `<div class="felt-strip" style="background:linear-gradient(90deg, ${t.felt}, ${t.accent})"></div>
         <div class="body"><div class="meta"><div><div class="lbl">Prize pot</div><div class="prize coin">${fmt(t.fee * 2)}</div></div>
           <div class="entry"><div class="lbl">Entry</div><span class="coin">${fmt(t.fee)}</span></div></div>
           <div class="muted" style="font-size:12px">${lockedLvl ? icon('lock') + ' ' : ''}Level ${t.minLevel}+</div>
@@ -168,17 +239,17 @@
   // ---------------- Spin & Win (daily) ----------------
   function wheelSvg(values) {
     const n = values.length, cx = 150, cy = 150, r = 140;
-    const cols = ['#1b3a5c', '#7a2418', '#14706f', '#46306d', '#1d7a48', '#6d1f2c', '#1b5f8c', '#4f6b25'];
-    let s = `<svg class="wheel" id="wheelSvg" viewBox="0 0 300 300"><circle cx="150" cy="150" r="148" fill="#c9a24a"/><circle cx="150" cy="150" r="143" fill="#3a2a0a"/>`;
+    const cols = ['#1a2028', '#232b35'];
+    let s = `<svg class="wheel" id="wheelSvg" viewBox="0 0 300 300"><circle cx="150" cy="150" r="148" fill="#c8a44d"/><circle cx="150" cy="150" r="145" fill="#12161b"/>`;
     values.forEach((v, i) => {
       const a0 = (i / n) * Math.PI * 2 - Math.PI / 2, a1 = ((i + 1) / n) * Math.PI * 2 - Math.PI / 2;
       const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0), x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
       const am = (a0 + a1) / 2, tx = cx + r * 0.66 * Math.cos(am), ty = cy + r * 0.66 * Math.sin(am);
-      s += `<path d="M${cx} ${cy} L${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z" fill="${cols[i % cols.length]}" stroke="#c9a24a" stroke-width="1.5"/>`;
-      s += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="#f5e6b8" font-size="20" font-weight="700" text-anchor="middle" dominant-baseline="middle" transform="rotate(${(am * 180 / Math.PI + 90).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})">${v}</text>`;
+      s += `<path d="M${cx} ${cy} L${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z" fill="${cols[i % cols.length]}" stroke="#2f3843" stroke-width="1"/>`;
+      s += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="#e6e9ed" font-size="17" font-weight="600" text-anchor="middle" dominant-baseline="middle" transform="rotate(${(am * 180 / Math.PI + 90).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})">${v}</text>`;
     });
-    s += `<circle cx="150" cy="150" r="30" fill="url(#hub)"/><defs><radialGradient id="hub" cx=".35" cy=".3"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#d4af37"/><stop offset="1" stop-color="#6b4f12"/></radialGradient></defs>`;
-    return s + `<text x="150" y="152" text-anchor="middle" dominant-baseline="middle" font-size="12" font-weight="800" fill="#2a1d04">SPIN</text></svg>`;
+    s += `<circle cx="150" cy="150" r="28" fill="#c8a44d"/>`;
+    return s + `<text x="150" y="152" text-anchor="middle" dominant-baseline="middle" font-size="11" font-weight="700" letter-spacing="1.5" fill="#15110a">SPIN</text></svg>`;
   }
   function collectDaily() {
     const values = meta.dailyWheel || C.DAILY_WHEEL;
@@ -189,6 +260,7 @@
     $('dailyClose').addEventListener('click', () => m.close());
     $('dailySpin').addEventListener('click', async () => {
       $('dailySpin').disabled = true; $('dailyClose').disabled = true;
+      const hold = holdCoins();
       try {
         const r = await api('/api/game/daily', { method: 'POST' });
         const seg = r.segment != null ? r.segment : Math.max(0, values.indexOf(r.amount));
@@ -199,9 +271,12 @@
           let n = 0; const step = Math.max(1, Math.round(r.amount / 30));
           const iv = setInterval(() => { n = Math.min(r.amount, n + step); const el = $('dailyAmt'); if (el) el.textContent = '+' + fmt(n); if (n >= r.amount) clearInterval(iv); }, 25);
           $('dailyClose').disabled = false; $('dailyClose').textContent = 'Collect';
+          showCoins(hold.value);
+          moneyFlow($('dailyAmt'), coinPill(), r.amount, 'in');
+          hold.release();
           setMe(r.user);
         }, 4300);
-      } catch (e) { toast(e.message, true); m.close(); }
+      } catch (e) { hold.release(); toast(e.message, true); m.close(); }
     });
   }
 
@@ -224,8 +299,14 @@
         <div style="margin-top:14px">${equipped ? '<button disabled style="width:100%">In use</button>' : owned ? '<button class="btn-green" data-act="equip" style="width:100%">Equip</button>' : `<button class="btn-gold" data-act="buy" style="width:100%" ${me.coins < c.price ? 'disabled' : ''}>Buy <span class="coin">${fmt(c.price)}</span></button>`}</div>`;
       const btn = el.querySelector('button[data-act]');
       if (btn) btn.addEventListener('click', async () => {
-        try { const r = await api('/api/game/shop/' + btn.dataset.act, { method: 'POST', body: { cueId: c.id } }); toast(btn.dataset.act === 'buy' ? `${c.name} purchased` : `${c.name} equipped`); setMe(r.user); }
-        catch (e) { toast(e.message, true); }
+        const hold = btn.dataset.act === 'buy' ? holdCoins() : null;
+        try {
+          const r = await api('/api/game/shop/' + btn.dataset.act, { method: 'POST', body: { cueId: c.id } });
+          toast(btn.dataset.act === 'buy' ? `${c.name} purchased` : `${c.name} equipped`);
+          if (hold) { showCoins(hold.value); moneyFlow(coinPill(), btn, c.price, 'out'); hold.release(); }
+          setMe(r.user);
+        }
+        catch (e) { if (hold) hold.release(); toast(e.message, true); }
       });
       grid.appendChild(el);
     });
@@ -298,11 +379,11 @@
 
   // ---------------- game ----------------
   let game = null;
-  const COOP_FELT = '#14706f';
+  const COOP_FELT = '#1a5653';
   function ensureGame() {
     if (game) return game;
     game = new PoolGame({
-      canvas: $('poolCanvas'), powerTrack: $('powerTrack'), spinPad: $('spinPad'), fineTune: $('fineTune'),
+      canvas: $('poolCanvas'), powerTrack: $('powerTrack'), spinPad: $('spinPad'), spinMini: $('spinBtn'), fineTune: $('fineTune'),
       onShot: (shot, done) => {
         socket.emit('match:shot', shot, r => { done(); if (r.error) toast(r.error, true); });
       },
@@ -311,8 +392,16 @@
       onNeedCall: () => { banner('Call a pocket for the 8-ball first'); toast('Tap the pocket you want to sink the 8-ball in'); },
       onCall: () => updateHud()
     });
+    const pop = (id, on) => { const el = $(id); el.classList.toggle('hidden', on == null ? !el.classList.contains('hidden') : !on); return !el.classList.contains('hidden'); };
+    $('menuBtn').addEventListener('click', e => { e.stopPropagation(); pop('spinPop', false); pop('gameMenu'); });
+    $('spinBtn').addEventListener('click', e => { e.stopPropagation(); pop('gameMenu', false); if (pop('spinPop')) game._syncSpinUi(); });
+    $('gameMenu').addEventListener('click', e => { if (e.target.closest('button')) pop('gameMenu', false); });
+    document.addEventListener('pointerdown', e => {
+      if (!e.target.closest('#gameMenu, #menuBtn')) pop('gameMenu', false);
+      if (!e.target.closest('#spinPop, #spinBtn')) pop('spinPop', false);
+    });
     $('spinReset').addEventListener('click', () => game.resetSpin());
-    $('muteBtn').addEventListener('click', () => { game.muted = !game.muted; $('muteBtn').innerHTML = icon(game.muted ? 'mute' : 'sound'); });
+    $('muteBtn').addEventListener('click', () => { game.muted = !game.muted; $('muteBtn').innerHTML = icon(game.muted ? 'mute' : 'sound') + `<span>${game.muted ? 'Sound off' : 'Sound on'}</span>`; });
     $('resignBtn').addEventListener('click', () => {
       if (match.local) return leaveGame();
       const m = modal(`<h2>${match.mode === 'coop' ? 'Leave the game?' : 'Resign this frame?'}</h2><p class="muted">${match.mode === 'coop' ? 'The co-op run will fail for both players.' : 'Your opponent will be awarded the pot.'}</p><div class="actions"><button class="btn-ghost" id="rsNo">Keep playing</button><button class="btn-red" id="rsYes">${match.mode === 'coop' ? 'Leave' : 'Resign'}</button></div>`);
@@ -328,6 +417,8 @@
   function showGameView(on) {
     $('gameView').classList.toggle('hidden', !on);
     view.classList.toggle('hidden', on);
+    document.body.classList.toggle('in-game', on);
+    if (!on) { $('gameMenu').classList.add('hidden'); $('spinPop').classList.add('hidden'); }
     if (on) setTimeout(() => game && game._resize(), 0);
   }
 
@@ -338,6 +429,7 @@
     const [a, b] = m.players;
     const el = document.createElement('div');
     el.className = 'vs-intro';
+    if (t && t.photo) el.style.background = `radial-gradient(circle at 50% 50%, rgba(10,14,20,.72), rgba(3,5,8,.94)), url("${t.photo}?v=${UI.APP_VERSION}") center / cover`;
     el.innerHTML = `<div class="vs-inner">
       <div class="vs-side l"><div class="av"></div><div class="n">${esc(a.name)}</div><div class="m">Level ${a.level} · ${esc(a.cue.name)}</div></div>
       <div class="vs-mid"><div class="vs">${m.mode === 'coop' ? '&amp;' : 'VS'}</div>
@@ -359,7 +451,7 @@
     turnDeadline = m.turnDeadline;
     ensureGame();
     const t = m.mode === 'pvp' ? tableById(m.tableId) : null;
-    game.setTable(t ? { felt: t.felt, plate: t.temple } : { felt: COOP_FELT, plate: 'Co-op Clear' });
+    game.setTable(t ? { felt: t.felt, plate: t.temple, theme: t.id } : { felt: COOP_FELT, plate: 'Co-op Clear', theme: 'coop' });
     showGameView(true);
     game.load({ state: m.state, myIndex: match.myIndex, local: false, cue: m.players[match.myIndex].cue, players: m.players });
     $('chatLog').innerHTML = '';
@@ -369,6 +461,11 @@
     updateHud();
     if (!rejoined) {
       vsIntro(m);
+      if (m.mode === 'pvp' && m.fee > 0) {
+        // the server already took the entry fee; show it leaving the balance and landing in the pot after the intro
+        cancelAnimationFrame(coinRaf); showCoins(me.coins + m.fee); coinHold++;
+        setTimeout(() => { coinHold = Math.max(0, coinHold - 1); moneyFlow(coinPill(), $('potVal'), m.fee, 'out'); }, 2350);
+      }
       setTimeout(() => banner(m.mode === 'coop' ? 'Clear the table together' : (m.state.turn === match.myIndex ? 'Your break' : `${m.players[m.state.turn].name} to break`)), 2300);
     }
   }
@@ -378,7 +475,7 @@
     const cue = C.getCue(me.equippedCue);
     match = { local: true, mode: 'practice', players: [{ id: me.id, name: me.displayName, level: me.level, cue }], myIndex: 0, state: Rules.newGame('practice', Math.floor(Math.random() * 1e9)) };
     ensureGame();
-    game.setTable({ felt: '#1d7a48', plate: 'Practice' });
+    game.setTable({ felt: '#1f5b40', plate: 'Practice', theme: 'practice' });
     showGameView(true);
     game.load({ state: match.state, myIndex: 0, local: true, cue, players: match.players });
     $('chatLog').innerHTML = '';
@@ -412,6 +509,7 @@
     }
     if (match.local && state.over) {
       banner(state.success ? `Table cleared in ${state.shots} shots` : state.reason, 4000);
+      game.playResult(!!state.success);
     }
     updateHud();
     if (pendingOver) { const o = pendingOver; pendingOver = null; showOver(o); }
@@ -427,22 +525,28 @@
       if (!p) continue;
       const av = pc.querySelector('.av'); av.innerHTML = ''; av.appendChild(UI.avatar(p.name, p.id));
       pc.querySelector('.pname').textContent = p.name + (i === match.myIndex && !match.local ? ' (you)' : '');
-      pc.querySelector('.pmeta').textContent = `Level ${p.level} \u00b7 ${p.cue ? p.cue.name : ''}${p.connected === false ? ' \u00b7 disconnected' : ''}`;
+      pc.querySelector('.lvl-star b').textContent = p.level;
+      pc.querySelector('.lvl-star').style.setProperty('--sc', STAR_COLORS[Math.min(STAR_COLORS.length - 1, Math.floor((p.level - 1) / 5))]);
+      const meta = p.connected === false ? 'disconnected' : '';
+      pc.querySelector('.pmeta').textContent = meta;
+      pc.title = `${p.name} \u00b7 Level ${p.level}${p.cue ? ' \u00b7 ' + p.cue.name : ''}`;
       pc.classList.toggle('turn', !st.over && st.turn === i);
+      pc.classList.toggle('away', p.connected === false);
+      // seven ball slots: your group's balls still on the table, then the 8-ball once the group is cleared
       const gb = pc.querySelector('.groupballs'); gb.innerHTML = '';
-      if (!coop && st.groups[i]) {
-        const ids = st.groups[i] === 'solids' ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15];
-        ids.forEach(id => gb.appendChild(ballChip(id, st.balls.find(b => b.id === id).potted)));
-        if (Rules.remaining(st.balls, st.groups[i]) === 0) gb.appendChild(ballChip(8, false));
-      } else if (!coop) { const s = document.createElement('span'); s.className = 'muted'; s.style.fontSize = '12px'; s.textContent = st.isBreak ? 'Break' : 'Open table'; gb.appendChild(s); }
+      const ids = !coop && st.groups[i] ? (st.groups[i] === 'solids' ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15]) : [];
+      const left = ids.filter(id => !st.balls.find(b => b.id === id).potted);
+      if (ids.length && !left.length) left.push(8);
+      for (let k = 0; k < 7; k++) gb.appendChild(k < left.length ? ballChip(left[k], false) : ballChip(0, true));
     }
     const t = match.mode === 'pvp' ? tableById(match.tableId) : null;
     $('potVenue').innerHTML = t ? `${esc(t.temple)} · <span class="km">${esc(t.provinceKm)}</span>` : (match.mode === 'coop' ? 'Co-op Clear · Tonlé Sap' : 'Practice table');
+    $('potBox').classList.toggle('coop', coop);
     if (coop) {
-      $('potLbl').textContent = match.mode === 'practice' ? 'Shots taken' : 'Shots left';
       const left = Rules.objectsLeft(st.balls);
-      $('potVal').innerHTML = `<b>${match.mode === 'practice' ? st.shots : Math.max(0, st.maxShots - st.shots)}</b> <span class="muted" style="font-size:12px">· ${left} balls left</span>`;
-    } else { $('potLbl').textContent = 'Prize pot'; $('potVal').innerHTML = `<span class="coin">${fmt(match.pot)}</span>`; }
+      $('potLbl').textContent = (match.mode === 'practice' ? 'shots' : 'shots left') + ` \u00b7 ${left} balls`;
+      $('potVal').textContent = String(match.mode === 'practice' ? st.shots : Math.max(0, st.maxShots - st.shots));
+    } else { $('potLbl').textContent = 'Prize pot'; $('potVal').textContent = fmt(match.pot); }
     let status;
     if (st.over) status = esc(match.local ? (st.success ? 'Table cleared' : st.reason) : 'Frame over');
     else if (match.local || st.turn === match.myIndex) {
@@ -470,7 +574,7 @@
       const remain = Math.max(0, Math.min(total, turnDeadline - (Date.now() + clockOffset)));
       const f = remain / total;
       ring.style.strokeDashoffset = CIRC * (1 - f);
-      ring.style.stroke = f > 0.5 ? '#d4af37' : f > 0.2 ? '#f0a03c' : '#f0565b';
+      ring.style.stroke = f > 0.5 ? '#7be04a' : f > 0.2 ? '#f5c33b' : '#f0565b';
     }
   }
   requestAnimationFrame(tickTimer);
@@ -483,15 +587,32 @@
 
   function showOver(o) {
     if (game && game.anim) { pendingOver = o; return; }
+    // 1v1: the pot slides over to the winner before the result card appears
+    if (o.mode === 'pvp' && !o.aborted && o.winner != null && !o._potDone && match && match.pot && $('pc' + o.winner)) {
+      o._potDone = true;
+      const target = $('pc' + o.winner).querySelector('.avwrap');
+      UI.coinFlow($('potVal'), target, 12, { stagger: 45, onEach: i => { if (game && !game.muted) game.coinTick(i); } })
+        .then(() => { $('potVal').textContent = '0'; setTimeout(() => showOver(o), 250); });
+      return;
+    }
     const mine = o.rewards[me.id] || { coins: 0, xp: 0 };
     let title, cls;
     if (o.aborted) { title = 'Match ended'; cls = ''; }
     else if (o.mode === 'coop') { title = o.success ? 'Table cleared' : 'Run failed'; cls = o.success ? 'win' : 'lose'; }
     else { const won = o.winnerId === me.id; title = won ? 'Victory' : 'Defeat'; cls = won ? 'win' : 'lose'; }
+    if (game && cls) game.playResult(cls === 'win');
     const m = modal(`<div class="result-big ${cls}">${esc(title)}</div><p class="muted" style="text-align:center">${esc(o.reason || '')}</p>
       <div class="kv" style="max-width:260px;margin:14px auto"><span class="muted">${mine.refund ? 'Refund' : 'Coins'}</span><span class="coin" id="ovCoins">+0</span><span class="muted">XP</span><b id="ovXp">+0</b></div>
       <div class="actions"><button class="btn-gold" id="overOk" style="width:100%">Back to lobby</button></div>`, { sticky: true });
     countUp($('ovCoins'), mine.coins, 900); countUp($('ovXp'), mine.xp, 900);
+    if (o._held) {
+      // winnings fly from the result card into the balance once the count-up finishes
+      setTimeout(() => {
+        o._held = false; coinHold = Math.max(0, coinHold - 1);
+        const src = $('ovCoins');
+        if (src) moneyFlow(src, coinPill(), mine.coins, 'in'); else if (!coinHold) tweenCoins(me.coins);
+      }, 950);
+    }
     $('overOk').addEventListener('click', () => { m.close(); leaveGame(); });
   }
 
@@ -537,7 +658,14 @@
       if (p.userId !== me.id) banner(p.connected ? `${pl ? pl.name : 'Opponent'} reconnected` : `${pl ? pl.name : 'Opponent'} disconnected - waiting ${p.graceSeconds}s`, 3000);
       updateHud();
     });
-    socket.on('match:over', o => { if (!match || match.local) return; match.over = true; showOver(o); });
+    socket.on('match:over', o => {
+      if (!match || match.local) return;
+      match.over = true;
+      // hold the balance until the winnings visibly arrive (the 'me' update comes right after this event)
+      const mine = o.rewards && o.rewards[me.id];
+      if (mine && mine.coins > 0) { coinHold++; o._held = true; }
+      showOver(o);
+    });
     socket.on('disconnect', () => { if (match && !match.local) banner('Connection lost - reconnecting...', 3000); });
   }
 
